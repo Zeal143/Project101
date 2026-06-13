@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bin schedule - Irish International Student Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/dist/tabler-icons.min.css" rel="stylesheet">
+  <link href="style.css" rel="stylesheet">
+</head>
+<body>
+
+  <div id="navbar"></div>
+
+  <div class="container py-4">
+    <div class="eyebrow">Requirement 3</div>
+    <h1 class="page-title">Bin schedule tracker</h1>
+    <p class="page-subtitle">Enter your Eircode and provider once to see your upcoming collections, colour-coded by bin type.</p>
+
+    <div class="row g-3">
+      <div class="col-lg-5">
+        <div class="hub-card">
+          <div class="card-head">
+            <span class="card-icon"><i class="ti ti-map-pin"></i></span>
+            <h2>Address details</h2>
+          </div>
+          <form id="binForm" class="row g-2">
+            <div class="col-12">
+              <label class="form-label">Eircode</label>
+              <input type="text" class="form-control" id="eircode" placeholder="D01 F5P2" required>
+              <div class="form-text">Used to look up your collection schedule.</div>
+            </div>
+            <div class="col-12">
+              <label class="form-label">Bin collection provider</label>
+              <select class="form-select" id="provider" required></select>
+            </div>
+            <div class="col-12">
+              <button type="submit" class="btn btn-hub w-100">Save</button>
+            </div>
+          </form>
+          <div id="binError" class="alert alert-danger py-2 small mt-2 d-none"></div>
+
+          <div class="mt-3 small muted d-flex align-items-start gap-2">
+            <i class="ti ti-mail mt-1" style="font-size:16px;"></i>
+            <span>An email reminder is sent to your registered address the evening before each collection day.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-7">
+        <div class="hub-card">
+          <div class="card-head">
+            <span class="card-icon"><i class="ti ti-calendar"></i></span>
+            <h2>Upcoming collections</h2>
+          </div>
+          <div id="binList"></div>
+          <div id="binEmpty" class="empty-hint d-none">
+            Enter your Eircode and provider to see your upcoming bin collection schedule.
+          </div>
+        </div>
+
+        <div class="hub-card mt-3">
+          <div class="card-head">
+            <span class="card-icon"><i class="ti ti-info-circle"></i></span>
+            <h2>Bin type colour code</h2>
+          </div>
+          <div class="bin-row general">
+            <span class="bin-icon-badge"><i class="ti ti-trash"></i></span>
+            <span class="bin-row-label">General waste</span>
+            <span class="bin-row-date">Non-recyclable household waste</span>
+          </div>
+          <div class="bin-row recycling">
+            <span class="bin-icon-badge"><i class="ti ti-recycle"></i></span>
+            <span class="bin-row-label">Recycling</span>
+            <span class="bin-row-date">Paper, plastic, glass, cans</span>
+          </div>
+          <div class="bin-row organic">
+            <span class="bin-icon-badge"><i class="ti ti-leaf"></i></span>
+            <span class="bin-row-label">Organic / food</span>
+            <span class="bin-row-date">Food and garden waste</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    Hub.requireAuth();
+    Hub.renderNavbar('bins');
+
+    const providerSelect = document.getElementById('provider');
+    providerSelect.innerHTML = Hub.providers.map(p => `<option value="${p}">${p}</option>`).join('');
+
+    const existing = Hub.getBinInfo();
+    if (existing) {
+      document.getElementById('eircode').value = existing.eircode;
+      providerSelect.value = existing.provider;
+    }
+
+    document.getElementById('binForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const eircode = document.getElementById('eircode').value.trim().toUpperCase();
+      const errorBox = document.getElementById('binError');
+
+      // Loose Eircode format check: 1 letter + 2 digits, space, 4 chars (e.g. D01 F5P2)
+      const eircodePattern = /^[A-Z]\d{2}\s?[A-Z0-9]{4}$/;
+      if (!eircodePattern.test(eircode)) {
+        errorBox.textContent = 'That doesn\'t look like a valid Eircode (e.g. D01 F5P2). Please check and try again.';
+        errorBox.classList.remove('d-none');
+        return;
+      }
+      errorBox.classList.add('d-none');
+      Hub.setBinInfo(eircode, providerSelect.value);
+      renderSchedule();
+    });
+
+    function renderSchedule() {
+      const info = Hub.getBinInfo();
+      const list = document.getElementById('binList');
+      const empty = document.getElementById('binEmpty');
+      if (!info) {
+        list.innerHTML = '';
+        empty.classList.remove('d-none');
+        return;
+      }
+      empty.classList.add('d-none');
+      const upcoming = Hub.nextCollections(info.provider, 6);
+      list.innerHTML = upcoming.map(c => {
+        const meta = Hub.BIN_LABELS[c.type];
+        return `<div class="bin-row ${meta.cls}">
+          <span class="bin-icon-badge"><i class="ti ${meta.icon}"></i></span>
+          <span class="bin-row-label">${meta.label}</span>
+          <span class="bin-row-date">${Hub.formatDate(c.date)}</span>
+        </div>`;
+      }).join('');
+    }
+
+    renderSchedule();
+  </script>
+</body>
+</html>
